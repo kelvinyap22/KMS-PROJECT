@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="faq-view-url" content="{{ url('/faq') }}">
 
     <title>KMS FAQ UBAYA</title>
 
@@ -211,6 +212,18 @@
                        transition shadow-sm">
 
                 Semua Pertanyaan
+            </button>
+
+            <button
+                type="button"
+                data-category="Trending"
+                onclick="filterCategory('Trending')"
+                class="cat-btn bg-white text-gray-600 border border-gray-200
+                    hover:border-ubaya-red px-4 py-2 rounded-xl text-xs
+                    font-semibold whitespace-nowrap transition">
+
+                <i class="fa-solid fa-fire text-orange-500 mr-1"></i>
+                Trending
             </button>
 
             @foreach($kategoris as $kategori)
@@ -468,12 +481,20 @@
 
     </div>
 
-
+    <div
+        id="faq-data"
+        data-faqs="{{ json_encode($faqs ?? []) }}"
+    ></div>
     <!-- JAVASCRIPT -->
-    <script>
 
-        // Data FAQ dari StudentFaqController
-        const faqsData = @json($faqs ?? []);
+    <script>
+        const faqsData = JSON.parse(
+            document.getElementById('faq-data').dataset.faqs || '[]'
+        );
+
+        const faqViewUrl = document.querySelector(
+            'meta[name="faq-view-url"]'
+        ).getAttribute('content');
 
         let activeCategory = 'All';
         let currentPage = 1;
@@ -511,14 +532,15 @@
                 .toLowerCase()
                 .trim();
 
-            const filtered = faqsData.filter(faq => {
+            let filtered = faqsData.filter(faq => {
 
                 const category = String(faq.category ?? 'Umum').toLowerCase();
                 const question = String(faq.question ?? '').toLowerCase();
                 const answer = String(faq.answer ?? '').toLowerCase();
 
+                const isTrending = activeCategory.toLowerCase() === 'trending';
                 const matchCategory =
-                    activeCategory === 'All' ||
+                    activeCategory === 'All' || isTrending ||
                     category === activeCategory.toLowerCase();
 
                 const matchSearch =
@@ -529,6 +551,19 @@
 
             });
 
+            // Jika filter Trending dipilih,
+            // tampilkan 5 pertanyaan dengan jumlah mahasiswa unik terbanyak.
+            if (activeCategory === 'Trending') {
+
+                filtered = filtered
+                    .filter(faq => Number(faq.jumlah_dilihat || 0) > 0)
+                    .sort((a, b) =>
+                        Number(b.jumlah_dilihat || 0) -
+                        Number(a.jumlah_dilihat || 0)
+                    )
+                    .slice(0, 5);
+
+            }
 
             // Jika FAQ tidak ditemukan
             if (filtered.length === 0) {
@@ -556,55 +591,93 @@
 
 
             // Tampilkan maksimal 5 FAQ
-            container.innerHTML = paginatedFaqs.map(faq => `
-                <div class="faq-card bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm hover:border-red-200">
+           container.innerHTML = paginatedFaqs.map((faq, index) => {
+                const isTrendingTab = activeCategory === 'Trending';
+                const rank = startIndex + index + 1;
+                const jumlahDilihat = Number(faq.jumlah_dilihat || 0);
 
-                    <button
-                        onclick="toggleAccordion(${faq.id})"
-                        aria-expanded="false"
-                        aria-controls="ans-${faq.id}"
-                        id="question-${faq.id}"
-                        class="w-full text-left p-4 sm:p-5 flex items-start justify-between gap-4 font-semibold text-gray-800 text-sm sm:text-base hover:bg-gray-50/80 transition">
+                // Warna badge khusus untuk Top 1, 2, 3, dan 4-5
+                let rankStyle = 'bg-orange-50 text-orange-600 border-orange-200';
+                if (rank === 1) {
+                    rankStyle = 'bg-amber-100 text-amber-800 border-amber-300';
+                } else if (rank === 2) {
+                    rankStyle = 'bg-slate-100 text-slate-700 border-slate-300';
+                } else if (rank === 3) {
+                    rankStyle = 'bg-orange-100 text-orange-800 border-orange-300';
+                }
 
-                        <div class="flex items-start gap-3">
+                // Badge Rank (hanya muncul saat tab Trending aktif)
+                const rankBadge = isTrendingTab
+                    ? `<span class="mt-0.5 inline-flex items-center gap-1 px-2.5 py-2 text-[10px] font-extrabold tracking-wider rounded-md border whitespace-nowrap ${rankStyle}">
+                        <i class="fa-solid fa-trophy text-[10px]"></i>
+                        #${rank}
+                    </span>`
+                    : '';
 
-                            <span class="mt-0.5 inline-block px-2.5 py-2 text-[10px] uppercase font-bold tracking-wider rounded-md bg-red-50 text-ubaya-red border border-red-100 whitespace-nowrap">
-                                ${escapeHtml(faq.category)}
-                            </span>
+                // Ikon mata kecil + angka jumlah dilihat
+                const viewIndicator = isTrendingTab
+                    ? `<span class="inline-flex items-center gap-1 text-xs font-medium text-gray-400 whitespace-nowrap">
+                        <i class="fa-regular fa-eye text-[11px]"></i>
+                        <span>${jumlahDilihat}</span>
+                    </span>`
+                    : '';
 
-                            <span class="leading-snug pt-1">
-                                ${escapeHtml(faq.question)}
-                            </span>
+                return `
+                    <div class="faq-card bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm hover:border-red-200">
 
-                        </div>
+                        <button
+                            onclick="toggleAccordion(${faq.id})"
+                            aria-expanded="false"
+                            aria-controls="ans-${faq.id}"
+                            id="question-${faq.id}"
+                            class="w-full text-left p-4 sm:p-5 flex items-start justify-between gap-4 font-semibold text-gray-800 text-sm sm:text-base hover:bg-gray-50/80 transition">
 
-                        <i id="icon-${faq.id}"
-                            class="faq-chevron fa-solid fa-chevron-down text-gray-400 text-xs mt-2">
-                        </i>
+                            <div class="flex items-start gap-3">
 
-                    </button>
+                                ${rankBadge}
 
-                    <!-- Jawaban FAQ -->
-                    <div
-                        id="ans-${faq.id}"
-                        class="faq-answer">
+                                <span class="mt-0.5 inline-block px-2.5 py-2 text-[10px] uppercase font-bold tracking-wider rounded-md bg-red-50 text-ubaya-red border border-red-100 whitespace-nowrap">
+                                    ${escapeHtml(faq.category)}
+                                </span>
 
-                        <div class="faq-answer-inner">
+                                <span class="leading-snug pt-1">
+                                    ${escapeHtml(faq.question)}
+                                </span>
 
-                            <div class="px-5 pb-5 pt-3 text-xs sm:text-sm text-gray-600 border-t border-gray-100 bg-gray-50/50 leading-relaxed">
+                            </div>
 
-                                <p class="whitespace-pre-line">
-                                    ${escapeHtml(faq.answer)}
-                                </p>
+                            <!-- Kanan: Ikon mata + angka & chevron -->
+                            <div class="flex items-center gap-3 mt-1.5 shrink-0">
+                                ${viewIndicator}
+                                <i id="icon-${faq.id}"
+                                    class="faq-chevron fa-solid fa-chevron-down text-gray-400 text-xs">
+                                </i>
+                            </div>
+
+                        </button>
+
+                        <!-- Jawaban FAQ -->
+                        <div
+                            id="ans-${faq.id}"
+                            class="faq-answer">
+
+                            <div class="faq-answer-inner">
+
+                                <div class="px-5 pb-5 pt-3 text-xs sm:text-sm text-gray-600 border-t border-gray-100 bg-gray-50/50 leading-relaxed">
+
+                                    <p class="whitespace-pre-line">
+                                        ${escapeHtml(faq.answer)}
+                                    </p>
+
+                                </div>
 
                             </div>
 
                         </div>
 
                     </div>
-
-                </div>
-            `).join('');
+                `;
+            }).join('');
 
             // Render tombol pagination
             renderPagination(totalItems, totalPages, startIndex + 1, endIndex);
@@ -744,6 +817,39 @@
                 answer.classList.add('open');
                 icon.classList.add('rotate');
                 question.setAttribute('aria-expanded', 'true');
+
+                // Catat mahasiswa yang membuka pertanyaan
+                const faqViewUrl = document.querySelector(
+                    'meta[name="faq-view-url"]'
+                ).getAttribute('content');
+                
+                fetch(`${faqViewUrl}/${id}/view`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector(
+                            'meta[name="csrf-token"]'
+                        ).getAttribute('content'),
+                        'Accept': 'application/json'
+                    }
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Gagal mencatat kunjungan FAQ');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        const faq = faqsData.find(item => item.id == id);
+
+                        if (faq) {
+                            faq.jumlah_dilihat = data.jumlah_dilihat;
+                        }
+                    }
+                })
+                .catch(error => {
+                    console.error(error);
+                });
 
             }
 

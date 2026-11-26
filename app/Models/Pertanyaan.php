@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Kategori;
 use App\Models\User;
+use App\Models\PertanyaanView;
 
 class Pertanyaan extends Model
 {
@@ -31,6 +32,14 @@ class Pertanyaan extends Model
     public function reviewer()
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function views()
+    {   
+        return $this->hasMany(
+            PertanyaanView::class,
+            'pertanyaan_id'
+        );
     }
 
 }
