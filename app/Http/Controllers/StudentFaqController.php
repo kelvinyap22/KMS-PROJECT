@@ -7,6 +7,7 @@ use App\Models\Mahasiswa;
 use App\Models\Pertanyaan;
 use App\Models\Kategori;
 use App\Models\SaranPertanyaan;
+use Illuminate\Support\Facades\DB;
 
 class StudentFaqController extends Controller
 {
@@ -14,8 +15,12 @@ class StudentFaqController extends Controller
     public function index()
     {
         $kategoris = Kategori::orderBy('nama')->get();
+        $bulanIni = now()->format('Y-m');
 
         $faqs = Pertanyaan::with('kategori')
+            ->withCount(['views' => function ($query) use ($bulanIni) {
+                 $query->where('periode_bulan', $bulanIni);
+                 }])
             ->where('status', 'published')
             ->get()
             ->map(function ($item) {
@@ -25,11 +30,47 @@ class StudentFaqController extends Controller
                     'category' => $item->kategori->nama ?? 'Umum',
                     'question' => $item->pertanyaan,
                     'answer' => $item->jawaban,
+                    'jumlah_dilihat' => $item->views_count,
                 ];
 
             });
 
         return view('kms.index', compact('faqs', 'kategoris'));
+    }
+
+    public function incrementView($id)
+    {
+        $mahasiswaId = session('mahasiswa_id');
+
+        if (!$mahasiswaId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Silakan login terlebih dahulu.'
+            ], 401);
+        }
+
+        $pertanyaan = Pertanyaan::where('status', 'published')
+            ->findOrFail($id);
+
+        $bulanIni = now()->format('Y-m');
+        
+        // insertOrIgnore mencegah mahasiswa yang sama
+        // dihitung berkali-kali untuk pertanyaan yang sama.
+        DB::table('pertanyaan_views')->insertOrIgnore([
+            'pertanyaan_id' => $pertanyaan->id,
+            'mahasiswa_id' => $mahasiswaId,
+            'periode_bulan' => $bulanIni,
+        ]);
+
+        $jumlahDilihat = DB::table('pertanyaan_views')
+            ->where('pertanyaan_id', $pertanyaan->id)
+            ->where('periode_bulan', $bulanIni)
+            ->count();
+
+        return response()->json([
+            'success' => true,
+            'jumlah_dilihat' => $jumlahDilihat,
+        ]);
     }
 
 

@@ -63,6 +63,9 @@ Route::middleware(['mahasiswa'])->group(function () {
     Route::post('/logout-mahasiswa', [MahasiswaAuthController::class, 'logout'])
         ->name('mahasiswa.logout');
 
+    Route::post('/faq/{id}/view', [StudentFaqController::class, 'incrementView'])
+        ->name('student.faq.view');
+
 });
 
 
