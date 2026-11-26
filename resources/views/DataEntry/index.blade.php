@@ -659,29 +659,42 @@
 
 
 <!-- PERINGATAN PERTANYAAN MIRIP -->
+
+<!-- PERINGATAN PERTANYAAN MIRIP -->
 @if(session('similar_questions'))
 
     <div id="similarQuestionsWarning"
-        class="bg-yellow-50 border border-yellow-300 rounded-xl p-4">
+        class="border rounded-xl p-4
+        {{ session('similarity_blocked') ? 'bg-red-50 border-red-300' : 'bg-yellow-50 border-yellow-300' }}">
 
-        <div class="flex items-center gap-2 text-yellow-800 font-bold mb-2">
+        <div class="flex items-center gap-2 font-bold mb-2
+            {{ session('similarity_blocked') ? 'text-red-800' : 'text-yellow-800' }}">
 
             <i class="fa-solid fa-triangle-exclamation"></i>
 
-            Pertanyaan Serupa Ditemukan!
+            {{ session('similarity_blocked') ? 'Pertanyaan Terlalu Mirip!' : 'Pertanyaan Serupa Ditemukan!' }}
 
         </div>
 
-        <p class="text-sm text-yellow-800 mb-3">
-            Sistem menemukan pertanyaan yang mirip dengan data yang sudah ada.
-            Silakan periksa sebelum melanjutkan.
+        <p class="text-sm mb-3
+            {{ session('similarity_blocked') ? 'text-red-800' : 'text-yellow-800' }}">
+
+            @if(session('similarity_blocked'))
+                Sistem menemukan pertanyaan dengan kemiripan lebih dari 80%.
+                Pertanyaan tidak dapat disimpan karena terlalu mirip dengan data yang sudah ada.
+            @else
+                Sistem menemukan pertanyaan yang mirip dengan data yang sudah ada.
+                Silakan periksa terlebih dahulu sebelum melanjutkan.
+            @endif
+
         </p>
 
         <div class="space-y-3">
 
             @foreach(session('similar_questions') as $similar)
 
-                <div class="bg-white border border-yellow-200 rounded-lg p-3">
+                <div class="bg-white border rounded-lg p-3
+                    {{ session('similarity_blocked') ? 'border-red-200' : 'border-yellow-200' }}">
 
                     <p class="font-semibold text-sm text-gray-800">
                         {{ $similar['pertanyaan'] }}
@@ -693,8 +706,11 @@
                             ID: {{ $similar['id'] }}
                         </span>
 
-                        <span class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full text-xs font-semibold">
-                            {{ $similar['similarity'] }}% Mirip
+                        <span class="px-2 py-1 rounded-full text-xs font-semibold
+                            {{ session('similarity_blocked') ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800' }}">
+
+                            {{ number_format($similar['similarity'], 2, ',', '.') }}% Mirip
+
                         </span>
 
                         <span class="text-xs text-gray-500">
@@ -709,9 +725,15 @@
 
         </div>
 
-        <p class="text-xs text-yellow-800 mt-3">
-            Jika pertanyaan baru memang berbeda, kamu tetap dapat menyimpannya.
-        </p>
+        @if(!session('similarity_blocked'))
+            <p class="text-xs text-yellow-800 mt-3">
+                Jika pertanyaan baru memang berbeda, kamu tetap dapat memilih Tetap Simpan.
+            </p>
+        @else
+            <p class="text-xs text-red-800 mt-3">
+                Silakan tutup pemberitahuan ini dan buat pertanyaan dengan susunan yang berbeda.
+            </p>
+        @endif
 
     </div>
 
@@ -782,12 +804,16 @@
 
             </div>
 
-            <div class="p-5 border-t flex justify-end gap-3">
+            
+<div class="p-5 border-t flex justify-end gap-3">
 
     <button type="button"
+        id="btnTutupModal"
         onclick="closeModal()"
         class="bg-gray-200 hover:bg-gray-300 px-4 py-2 rounded-lg">
+
         Batal
+
     </button>
 
     <input type="hidden"
@@ -802,16 +828,13 @@
         <i class="fa-solid fa-save mr-1"></i>
 
         <span id="teksTombolSimpan">
-            @if(session('similar_questions'))
-                Tetap Simpan
-            @else
-                Simpan
-            @endif
+            Simpan
         </span>
 
     </button>
 
 </div>
+
 
         </form>
 
@@ -966,6 +989,8 @@ function openTambahModal() {
     document.getElementById('jawabanInput').classList.remove('bg-gray-100', 'cursor-not-allowed');
 
     document.getElementById('teksTombolSimpan').innerText = 'Simpan';
+document.getElementById('btnTetapSimpan').classList.remove('hidden');
+document.getElementById('btnTutupModal').innerText = 'Batal';
 
     if (warning) {
         warning.classList.add('hidden');
@@ -1109,19 +1134,25 @@ document.getElementById('modalDetail').addEventListener('click', function(e) {
     }
 });
 
+
 // ========================================
 // MEMBUKA KEMBALI MODAL JIKA ADA PERTANYAAN MIRIP
 // ========================================
 document.addEventListener('DOMContentLoaded', function () {
+
     const warning = document.getElementById('similarQuestionsWarning');
 
     if (!warning) {
         return;
     }
 
-    // openTambahModal() mengosongkan form; setelah itu pulihkan data lama.
+    // Ambil status apakah penyimpanan diblokir.
+    const diblokir = @json(session('similarity_blocked', false));
+
+    // Buka kembali modal tambah pertanyaan.
     openTambahModal();
 
+    // Pulihkan data yang sebelumnya diinputkan.
     document.getElementById('kategoriInput').value =
         @json(old('kategori_id'));
 
@@ -1134,24 +1165,53 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('saranIdInput').value =
         @json(old('saran_id'));
 
-    // Aktifkan mode konfirmasi kemiripan.
+    // Aktifkan mode pemeriksaan kemiripan.
     adaPertanyaanMirip = true;
     document.getElementById('forceSaveInput').value = '0';
 
-    // Kunci ketiga field agar tidak berubah setelah sistem menemukan kemiripan.
+    // Kunci seluruh input agar data tidak berubah.
     document.getElementById('kategoriInput').disabled = true;
     document.getElementById('pertanyaanInput').readOnly = true;
     document.getElementById('jawabanInput').readOnly = true;
 
-    document.getElementById('teksTombolSimpan').innerText = 'Tetap Simpan';
+    document.getElementById('kategoriInput').classList.add('bg-gray-100', 'cursor-not-allowed');
+    document.getElementById('pertanyaanInput').classList.add('bg-gray-100', 'cursor-not-allowed');
+    document.getElementById('jawabanInput').classList.add('bg-gray-100', 'cursor-not-allowed');
 
-    // Tampilkan kembali peringatan setelah openTambahModal() menyembunyikannya.
+    const tombolSimpan = document.getElementById('btnTetapSimpan');
+    const tombolTutup = document.getElementById('btnTutupModal');
+    const teksTombol = document.getElementById('teksTombolSimpan');
+
+    if (diblokir) {
+
+        // Kemiripan lebih dari 80%:
+        // Sembunyikan tombol Tetap Simpan.
+        tombolSimpan.classList.add('hidden');
+
+        // Tombol Batal berubah menjadi Tutup.
+        tombolTutup.innerText = 'Tutup';
+
+    } else {
+
+        // Kemiripan 40% sampai 80%:
+        // Tampilkan tombol Tetap Simpan.
+        tombolSimpan.classList.remove('hidden');
+        teksTombol.innerText = 'Tetap Simpan';
+
+        tombolTutup.innerText = 'Batal';
+    }
+
+    // Tampilkan kembali peringatan.
     warning.classList.remove('hidden');
 
+    // Buka modal.
     const modal = document.getElementById('modalPertanyaan');
+
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+
 });
+
 
 </script>   
 
