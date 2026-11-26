@@ -101,6 +101,13 @@
             </div>
         @endif
 
+        @if(session('warning'))
+            <div class="mb-5 p-4 bg-yellow-50 border border-yellow-300 text-yellow-800 rounded-xl text-sm">
+                <i class="fa-solid fa-triangle-exclamation mr-2"></i>
+                {{ session('warning') }}
+            </div>
+        @endif
+
 
         <!-- VALIDATION ERRORS -->
         @if($errors->any())
@@ -328,8 +335,121 @@
     </div>
 
 
+    <!-- MODAL PERINGATAN KEMIRIPAN PERTANYAAN -->
+    @if(session('similar_validation'))
+        @php
+            $similarValidation = session('similar_validation');
+        @endphp
+        <div id="similar-approve-modal"
+            class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+
+            <div class="bg-white rounded-2xl max-w-xl w-full shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
+
+                <div class="p-5 border-b border-yellow-200 bg-yellow-50 flex justify-between items-center flex-shrink-0">
+                    <div class="flex items-center gap-2 text-yellow-800 font-bold">
+                        <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                        <span>Pertanyaan Serupa Ditemukan!</span>
+                    </div>
+
+                    <button type="button" onclick="closeSimilarModal()"
+                        class="text-yellow-700 hover:text-yellow-900">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <div class="p-5 space-y-4 overflow-y-auto flex-1">
+                    <p class="text-sm text-yellow-800 bg-yellow-50 border border-yellow-200 rounded-xl p-3">
+                        Sistem menemukan pertanyaan yang mirip dengan data yang sudah ada.
+                        Silakan periksa sebelum menyetujui dan mempublikasikan.
+                    </p>
+
+                    <div class="bg-gray-50 border border-gray-200 rounded-xl p-3.5">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-xs font-bold uppercase text-gray-500">Pertanyaan yang Akan Dipublikasikan</span>
+                            <span class="px-2 py-0.5 bg-red-50 text-red-600 border border-red-100 rounded text-[11px] font-bold uppercase">
+                                {{ $similarValidation['kategori'] ?? 'Umum' }}
+                            </span>
+                        </div>
+                        <p class="text-sm font-semibold text-gray-900">
+                            {{ $similarValidation['pertanyaan'] }}
+                        </p>
+                    </div>
+
+                    <div class="space-y-3">
+                        @foreach($similarValidation['similar_questions'] as $similar)
+                            <div class="bg-white border border-yellow-200 rounded-lg p-3">
+                                <p class="font-semibold text-sm text-gray-800">
+                                    {{ $similar['pertanyaan'] }}
+                                </p>
+
+                                <div class="flex flex-wrap items-center gap-2 mt-2">
+                                    <span class="text-xs text-gray-500">
+                                        ID: {{ $similar['id'] }}
+                                    </span>
+
+                                    <span class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full text-xs font-semibold">
+                                        {{ $similar['similarity'] }}% Mirip
+                                    </span>
+
+                                    <span class="text-xs text-gray-500">
+                                        Status: {{ ucfirst($similar['status']) }}
+                                    </span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <p class="text-xs text-yellow-800">
+                        Jika pertanyaan ini memang berbeda dan layak dipublikasikan, Anda tetap dapat menyetujuinya.
+                    </p>
+                </div>
+
+                <div class="p-4 bg-gray-50 border-t flex flex-wrap justify-between items-center gap-3 flex-shrink-0">
+                    <button type="button"
+                        onclick="closeSimilarModal()"
+                        class="px-4 py-2.5 rounded-lg border border-gray-300 text-gray-600 text-sm font-semibold hover:bg-gray-100">
+                        Batal
+                    </button>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button"
+                            onclick="rejectFromSimilarModal({{ $similarValidation['pertanyaan_id'] }})"
+                            class="px-4 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition">
+                            <i class="fa-solid fa-xmark mr-1"></i>
+                            Tolak Pertanyaan
+                        </button>
+
+                        <form action="{{ route('validator.approve', $similarValidation['pertanyaan_id']) }}" method="POST">
+                            @csrf
+                            <input type="hidden" name="force_approve" value="1">
+                            <button type="submit"
+                                class="px-4 py-2.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm font-semibold transition">
+                                <i class="fa-solid fa-check mr-1"></i>
+                                Tetap Setujui & Publikasikan
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    @endif
+
     <!-- JAVASCRIPT -->
     <script>
+
+        function closeSimilarModal() {
+            const modal = document.getElementById('similar-approve-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+            }
+        }
+
+        function rejectFromSimilarModal(id) {
+            closeSimilarModal();
+            openRejectModal(id);
+        }
 
         function openRejectModal(id) {
 

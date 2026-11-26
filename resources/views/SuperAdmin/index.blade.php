@@ -6,6 +6,7 @@
     <title>Dashboard Super Admin - KMS UBAYA</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
@@ -124,6 +125,9 @@
         <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-2 mb-6 flex flex-wrap gap-2">
             <button onclick="switchTab('faq')" id="tab-faq" class="tab-btn px-5 py-2.5 rounded-lg text-sm font-semibold transition text-gray-600 hover:bg-gray-100">
                 <i class="fa-solid fa-list mr-2"></i> Master FAQ
+            </button>
+            <button onclick="switchTab('performa')" id="tab-performa" class="tab-btn px-5 py-2.5 rounded-lg text-sm font-semibold transition text-gray-600 hover:bg-gray-100">
+                <i class="fa-solid fa-chart-line mr-2"></i> Performa Pertanyaan
             </button>
             <button onclick="switchTab('users')" id="tab-users" class="tab-btn px-5 py-2.5 rounded-lg text-sm font-semibold transition text-gray-600 hover:bg-gray-100">
                 <i class="fa-solid fa-users-gear mr-2"></i> Manajemen User & Role
@@ -471,6 +475,315 @@
             </div>
         </div>
 
+        <!-- TAB 5: PERFORMA PERTANYAAN -->
+        <div id="content-performa" class="tab-content hidden space-y-6">
+            @php
+                $selectedPeriodeLabel = $selectedPeriode === 'all'
+                    ? 'Semua Periode'
+                    : \Carbon\Carbon::createFromFormat('Y-m', $selectedPeriode)->format('M Y');
+            @endphp
+
+            <!-- FILTER PERFORMA -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                <form action="{{ route('superadmin.dashboard') }}" method="GET" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Periode Bulan</label>
+                        <select name="periode" class="w-full border rounded-lg px-4 py-2 text-sm">
+                            <option value="all" {{ $selectedPeriode === 'all' ? 'selected' : '' }}>
+                                Semua Periode (All-Time)
+                            </option>
+                            @foreach($availablePeriods as $period)
+                                @php
+                                    try {
+                                        $periodLabel = \Carbon\Carbon::createFromFormat('Y-m', $period)->format('F Y');
+                                    } catch (\Throwable) {
+                                        $periodLabel = $period;
+                                    }
+                                @endphp
+                                <option value="{{ $period }}" {{ $selectedPeriode === $period ? 'selected' : '' }}>
+                                    {{ $periodLabel }} ({{ $period }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Filter Kategori</label>
+                        <select name="kategori_performa" class="w-full border rounded-lg px-4 py-2 text-sm">
+                            <option value="">Semua Kategori</option>
+                            @foreach($kategoris as $kategori)
+                                <option value="{{ $kategori->id }}" {{ (string) $selectedKategoriPerforma === (string) $kategori->id ? 'selected' : '' }}>
+                                    {{ $kategori->nama }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-2 flex flex-wrap items-center gap-2">
+                        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium shadow-sm transition">
+                            <i class="fa-solid fa-filter mr-1"></i> Terapkan Filter
+                        </button>
+                        <a href="{{ route('superadmin.dashboard', ['periode' => now()->format('Y-m')]) }}" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium transition">
+                            Bulan Ini
+                        </a>
+                        <span class="ml-auto text-xs text-gray-500">
+                            Menampilkan performa periode: <strong class="text-gray-800">{{ $selectedPeriodeLabel }}</strong>
+                        </span>
+                    </div>
+                </form>
+            </div>
+
+            <!-- KPI PERFORMA PERTANYAAN -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 flex justify-between items-start">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">Total Pembacaan (Views)</p>
+                        <h3 class="text-3xl font-bold text-gray-900 mt-2">{{ number_format($performaTotalViews) }}</h3>
+                        <p class="text-xs text-gray-400 mt-1">Periode: {{ $selectedPeriodeLabel }}</p>
+                    </div>
+                    <div class="w-11 h-11 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
+                        <i class="fa-solid fa-fire text-lg"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 flex justify-between items-start">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">Mahasiswa Unik</p>
+                        <h3 class="text-3xl font-bold text-gray-900 mt-2">{{ number_format($performaUniqueMahasiswa) }}</h3>
+                        <p class="text-xs text-gray-400 mt-1">Mahasiswa yang membuka FAQ</p>
+                    </div>
+                    <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                        <i class="fa-solid fa-user-graduate text-lg"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 flex justify-between items-start gap-3">
+                    <div class="min-w-0">
+                        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">#1 Paling Trending</p>
+                        @if($topPerformaQuestion && $topPerformaQuestion->period_views_count > 0)
+                            <h3 class="text-xl font-bold text-amber-700 mt-2">{{ $topPerformaQuestion->period_views_count }} Views</h3>
+                            <p class="text-xs text-gray-600 mt-1 line-clamp-2" title="{{ $topPerformaQuestion->pertanyaan }}">
+                                {{ $topPerformaQuestion->pertanyaan }}
+                            </p>
+                        @else
+                            <h3 class="text-xl font-bold text-gray-400 mt-2">0 Views</h3>
+                            <p class="text-xs text-gray-400 mt-1">Belum ada kunjungan FAQ</p>
+                        @endif
+                    </div>
+                    <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-trophy text-lg"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 flex justify-between items-start">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">FAQ Belum Dibuka</p>
+                        <h3 class="text-3xl font-bold text-gray-900 mt-2">{{ number_format($performaZeroViewsCount) }}</h3>
+                        <p class="text-xs text-gray-400 mt-1">Dari {{ $performaPublishedCount }} FAQ published</p>
+                    </div>
+                    <div class="w-11 h-11 rounded-xl bg-gray-100 text-gray-600 flex items-center justify-center">
+                        <i class="fa-regular fa-eye-slash text-lg"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CHARTS GRID -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- TOP 5 TRENDING -->
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                    <div class="flex justify-between items-center mb-4">
+                        <div>
+                            <h3 class="font-bold text-gray-900 text-base flex items-center gap-2">
+                                <i class="fa-solid fa-ranking-star text-orange-500"></i>
+                                Top 5 Pertanyaan Trending
+                            </h3>
+                            <p class="text-xs text-gray-500">Berdasarkan jumlah mahasiswa unik yang membuka FAQ ({{ $selectedPeriodeLabel }})</p>
+                        </div>
+                    </div>
+
+                    @if($chartTopQuestions->isNotEmpty())
+                        <div class="h-64">
+                            <canvas id="chartTopQuestions"></canvas>
+                        </div>
+                    @else
+                        <div class="h-64 flex flex-col items-center justify-center text-gray-400 text-sm bg-gray-50 rounded-xl border border-dashed border-gray-200">
+                            <i class="fa-solid fa-chart-bar text-3xl mb-2"></i>
+                            <p>Belum ada data pembacaan pertanyaan pada periode ini.</p>
+                        </div>
+                    @endif
+                </div>
+
+                <!-- DISTRIBUSI PER KATEGORI -->
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                    <div class="flex justify-between items-center mb-4">
+                        <div>
+                            <h3 class="font-bold text-gray-900 text-base flex items-center gap-2">
+                                <i class="fa-solid fa-layer-group text-indigo-500"></i>
+                                Views per Kategori
+                            </h3>
+                            <p class="text-xs text-gray-500">Distribusi minat mahasiswa tiap kategori ({{ $selectedPeriodeLabel }})</p>
+                        </div>
+                    </div>
+
+                    @if($chartCategoryViews->sum('views') > 0)
+                        <div class="h-64">
+                            <canvas id="chartCategoryViews"></canvas>
+                        </div>
+                    @else
+                        <div class="h-64 flex flex-col items-center justify-center text-gray-400 text-sm bg-gray-50 rounded-xl border border-dashed border-gray-200">
+                            <i class="fa-solid fa-chart-pie text-3xl mb-2"></i>
+                            <p>Belum ada views per kategori pada periode ini.</p>
+                        </div>
+                    @endif
+                </div>
+            </div>
+
+            <!-- TREN BULANAN -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h3 class="font-bold text-gray-900 text-base flex items-center gap-2">
+                            <i class="fa-solid fa-chart-line text-blue-600"></i>
+                            Tren Kunjungan Pertanyaan Bulanan
+                        </h3>
+                        <p class="text-xs text-gray-500">Perkembangan total views & mahasiswa aktif dari bulan ke bulan</p>
+                    </div>
+                </div>
+
+                @if($chartMonthlyTrend->isNotEmpty())
+                    <div class="h-64">
+                        <canvas id="chartMonthlyTrend"></canvas>
+                    </div>
+                @else
+                    <div class="h-52 flex flex-col items-center justify-center text-gray-400 text-sm bg-gray-50 rounded-xl border border-dashed border-gray-200">
+                        <i class="fa-solid fa-chart-area text-3xl mb-2"></i>
+                        <p>Belum ada riwayat tren kunjungan bulanan.</p>
+                    </div>
+                @endif
+            </div>
+
+            <!-- TABEL PERINGKAT PERFORMA PERTANYAAN -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="p-5 border-b flex flex-wrap justify-between items-center gap-2 bg-gray-50">
+                    <div>
+                        <h3 class="font-bold text-gray-900 flex items-center">
+                            <i class="fa-solid fa-table-list mr-2 text-blue-600"></i> Peringkat Performa Pertanyaan Published
+                        </h3>
+                        <p class="text-xs text-gray-500 mt-0.5">
+                            Diurutkan berdasarkan views tertinggi pada periode {{ $selectedPeriodeLabel }}.
+                        </p>
+                    </div>
+                    <span class="text-xs font-semibold px-3 py-1 bg-blue-100 text-blue-700 rounded-full">
+                        {{ $performaPertanyaans->total() }} FAQ Published
+                    </span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-gray-50 text-gray-600 border-b">
+                            <tr>
+                                <th class="px-5 py-4 text-center">Peringkat</th>
+                                <th class="px-5 py-4">Kategori</th>
+                                <th class="px-5 py-4">Pertanyaan</th>
+                                <th class="px-5 py-4 w-48">Views ({{ $selectedPeriodeLabel }})</th>
+                                <th class="px-5 py-4 text-center">Total Views</th>
+                                <th class="px-5 py-4 text-center">Status Trending</th>
+                                <th class="px-5 py-4 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            @forelse($performaPertanyaans as $index => $faq)
+                                @php
+                                    $rank = $performaPertanyaans->firstItem() + $index;
+                                    $periodViews = (int) $faq->period_views_count;
+                                    $totalViews = (int) $faq->total_views_count;
+                                    $barPercent = $periodViews > 0 ? min(100, round(($periodViews / $maxPeriodViews) * 100)) : 0;
+                                    $isTopTrending = in_array($faq->id, $topTrendingIds, true) && $periodViews > 0;
+                                @endphp
+                                <tr class="hover:bg-gray-50">
+                                    <td class="px-5 py-4 text-center font-bold">
+                                        @if($periodViews > 0 && $rank <= 3)
+                                            @php
+                                                $medalClass = match($rank) {
+                                                    1 => 'bg-amber-100 text-amber-800 border-amber-300',
+                                                    2 => 'bg-slate-100 text-slate-700 border-slate-300',
+                                                    3 => 'bg-orange-100 text-orange-800 border-orange-300',
+                                                };
+                                            @endphp
+                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs border {{ $medalClass }}">
+                                                <i class="fa-solid fa-trophy text-[10px]"></i>
+                                                #{{ $rank }}
+                                            </span>
+                                        @else
+                                            <span class="text-gray-500">#{{ $rank }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-5 py-4">
+                                        <span class="px-2.5 py-1 bg-gray-100 text-gray-700 rounded-lg text-xs font-semibold whitespace-nowrap">
+                                            {{ $faq->kategori->nama ?? '-' }}
+                                        </span>
+                                    </td>
+                                    <td class="px-5 py-4 max-w-md">
+                                        <p class="font-semibold text-gray-900">{{ $faq->pertanyaan }}</p>
+                                        <p class="text-xs text-gray-400 mt-1">ID: #{{ $faq->id }}</p>
+                                    </td>
+                                    <td class="px-5 py-4">
+                                        <div class="flex items-center justify-between text-xs font-semibold mb-1">
+                                            <span class="{{ $periodViews > 0 ? 'text-gray-900' : 'text-gray-400' }}">
+                                                {{ number_format($periodViews) }} views
+                                            </span>
+                                            <span class="text-gray-400">{{ $barPercent }}%</span>
+                                        </div>
+                                        <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                                            <div class="h-full rounded-full {{ $isTopTrending ? 'bg-orange-500' : 'bg-blue-500' }}" style="width: {{ $barPercent }}%"></div>
+                                        </div>
+                                    </td>
+                                    <td class="px-5 py-4 text-center font-semibold text-gray-700">
+                                        {{ number_format($totalViews) }}
+                                    </td>
+                                    <td class="px-5 py-4 text-center">
+                                        @if($isTopTrending)
+                                            <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-700 border border-orange-200 whitespace-nowrap">
+                                                <i class="fa-solid fa-fire text-[10px]"></i>
+                                                Top 5 Trending
+                                            </span>
+                                        @elseif($periodViews > 0)
+                                            <span class="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700 border border-green-200 whitespace-nowrap">
+                                                Aktif Dibaca
+                                            </span>
+                                        @else
+                                            <span class="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-500 border border-gray-200 whitespace-nowrap">
+                                                Belum Dibuka
+                                            </span>
+                                        @endif
+                                    </td>
+                                    <td class="px-5 py-4 text-center">
+                                        <button type="button"
+                                            onclick="openModalDetailFaq({{ json_encode($faq->load(['kategori', 'creator', 'reviewer'])) }})"
+                                            class="bg-blue-100 hover:bg-blue-200 text-blue-700 p-2 rounded-lg text-xs"
+                                            title="Lihat Detail FAQ">
+                                            <i class="fa-solid fa-eye"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="7" class="text-center py-10 text-gray-400">
+                                        <i class="fa-solid fa-chart-simple text-3xl mb-2"></i>
+                                        <p>Belum ada pertanyaan berstatus Published.</p>
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="p-4 border-t">
+                    {{ $performaPertanyaans->links() }}
+                </div>
+            </div>
+        </div>
+
     </main>
 
     <!-- MODAL USER -->
@@ -634,8 +947,125 @@
 
     <!-- JAVASCRIPT HANDLERS -->
     <script>
+        const performaChartData = {
+            topQuestions: @json($chartTopQuestions),
+            monthlyTrend: @json($chartMonthlyTrend),
+            categoryViews: @json($chartCategoryViews)
+        };
+        let performaChartsInitialized = false;
+
+        function initPerformaCharts() {
+            if (performaChartsInitialized || typeof Chart === 'undefined') {
+                return;
+            }
+            performaChartsInitialized = true;
+
+            const topCanvas = document.getElementById('chartTopQuestions');
+            if (topCanvas && performaChartData.topQuestions.length > 0) {
+                new Chart(topCanvas, {
+                    type: 'bar',
+                    data: {
+                        labels: performaChartData.topQuestions.map(item => item.label),
+                        datasets: [{
+                            label: 'Mahasiswa Unik (Views)',
+                            data: performaChartData.topQuestions.map(item => item.views),
+                            backgroundColor: '#f97316',
+                            borderRadius: 6,
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    title: (items) => {
+                                        const idx = items[0].dataIndex;
+                                        return performaChartData.topQuestions[idx]?.full_question || '';
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                ticks: { precision: 0 }
+                            }
+                        }
+                    }
+                });
+            }
+
+            const catCanvas = document.getElementById('chartCategoryViews');
+            if (catCanvas && performaChartData.categoryViews.some(item => item.views > 0)) {
+                const palette = ['#2563eb', '#f97316', '#10b981', '#8b5cf6', '#ef4444', '#06b6d4', '#eab308'];
+                new Chart(catCanvas, {
+                    type: 'doughnut',
+                    data: {
+                        labels: performaChartData.categoryViews.map(item => item.nama),
+                        datasets: [{
+                            data: performaChartData.categoryViews.map(item => item.views),
+                            backgroundColor: performaChartData.categoryViews.map((_, i) => palette[i % palette.length]),
+                            borderWidth: 2,
+                            borderColor: '#ffffff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'right',
+                                labels: { boxWidth: 12 }
+                            }
+                        }
+                    }
+                });
+            }
+
+            const trendCanvas = document.getElementById('chartMonthlyTrend');
+            if (trendCanvas && performaChartData.monthlyTrend.length > 0) {
+                new Chart(trendCanvas, {
+                    type: 'line',
+                    data: {
+                        labels: performaChartData.monthlyTrend.map(item => item.label),
+                        datasets: [
+                            {
+                                label: 'Total Pembacaan (Views)',
+                                data: performaChartData.monthlyTrend.map(item => item.views),
+                                borderColor: '#2563eb',
+                                backgroundColor: 'rgba(37, 99, 235, 0.12)',
+                                fill: true,
+                                tension: 0.3
+                            },
+                            {
+                                label: 'Mahasiswa Aktif Unik',
+                                data: performaChartData.monthlyTrend.map(item => item.unique_mahasiswa),
+                                borderColor: '#f97316',
+                                backgroundColor: 'rgba(249, 115, 22, 0.12)',
+                                fill: false,
+                                tension: 0.3
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: { precision: 0 }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
         function switchTab(tabName) {
-            const validTabs = ['faq', 'users', 'kategori', 'saran'];
+            const validTabs = ['faq', 'performa', 'users', 'kategori', 'saran'];
             if (!validTabs.includes(tabName)) tabName = 'faq';
 
             document.querySelectorAll('.tab-content').forEach(el => {
@@ -654,6 +1084,10 @@
             activeBtn.classList.add('bg-blue-600', 'text-white', 'shadow-sm');
             activeBtn.classList.remove('text-gray-600', 'hover:bg-gray-100');
 
+            if (tabName === 'performa') {
+                initPerformaCharts();
+            }
+
             // Simpan tab aktif ke localStorage agar tetap bertahan saat refresh
             localStorage.setItem('superadmin_active_tab', tabName);
         }
@@ -662,7 +1096,9 @@
         (function restoreActiveTab() {
             const urlParams = new URLSearchParams(window.location.search);
 
-            if (urlParams.has('user_page')) {
+            if (urlParams.has('performa_page') || urlParams.has('periode') || urlParams.has('kategori_performa')) {
+                switchTab('performa');
+            } else if (urlParams.has('user_page')) {
                 switchTab('users');
             } else if (urlParams.has('saran_page')) {
                 switchTab('saran');

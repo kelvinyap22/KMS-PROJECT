@@ -15,4 +15,14 @@ class PertanyaanView extends Model
         'mahasiswa_id',
         'periode_bulan',
     ];
+
+    public function pertanyaan()
+    {
+        return $this->belongsTo(Pertanyaan::class, 'pertanyaan_id');
+    }
+
+    public function mahasiswa()
+    {
+        return $this->belongsTo(Mahasiswa::class, 'mahasiswa_id');
+    }
 }
