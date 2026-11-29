@@ -148,101 +148,117 @@
         </div>
 
 
-        <!-- SEARCH BAR -->
-        <div class="max-w-2xl mx-auto mb-3">
+       
+<!-- SEARCH BAR -->
+<div class="max-w-2xl mx-auto mb-3">
 
-            <div class="relative">
+    <div class="relative">
 
-                <i class="fa-solid fa-magnifying-glass absolute left-4
-                          top-1/2 -translate-y-1/2 text-gray-400 text-lg"></i>
+        <i class="fa-solid fa-magnifying-glass absolute left-4
+                  top-1/2 -translate-y-1/2 text-gray-400 text-lg"></i>
 
-                <input
-                    type="text"
-                    id="search-input"
-                    oninput="handleSearch()"
-                    placeholder="Cari pertanyaan... (contoh: Cara perwalian, bayar UKT, KRS)"
-                    class="w-full pl-12 pr-10 py-4 bg-white border border-gray-300
-                           rounded-2xl shadow-sm focus:ring-2 focus:ring-ubaya-red
-                           focus:border-ubaya-red transition outline-none
-                           text-gray-800 text-sm sm:text-base"
-                >
+        <input
+            type="text"
+            id="search-input"
+            oninput="handleSearch()"
+            placeholder="Cari pertanyaan... (contoh: Cara perwalian, bayar UKT, KRS)"
+            class="w-full pl-12 pr-10 py-4 bg-white border border-gray-300
+                   rounded-2xl shadow-sm focus:ring-2 focus:ring-ubaya-red
+                   focus:border-ubaya-red transition outline-none
+                   text-gray-800 text-sm sm:text-base"
+        >
 
-                <button
-                    id="clear-search"
-                    onclick="clearSearch()"
-                    class="hidden absolute right-4 top-1/2 -translate-y-1/2
-                           text-gray-400 hover:text-gray-600">
+        <button
+            id="clear-search"
+            onclick="clearSearch()"
+            class="hidden absolute right-4 top-1/2 -translate-y-1/2
+                   text-gray-400 hover:text-gray-600">
 
-                    <i class="fa-solid fa-xmark text-lg"></i>
-                </button>
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
 
-            </div>
+    </div>
+
+    <!-- TOMBOL KUESIONER DAN SARAN PERTANYAAN -->
+    <div class="mt-2.5 px-2 flex items-center justify-between
+                flex-wrap gap-3 text-xs">
+
+        <!-- KUESIONER -->
+        <a href="https://docs.google.com/forms/d/e/1FAIpQLSeuZ-Bi-hpfd9geI-tV0WSpxnz0Fb1MAbK8ZSe-17oKkD4F6w/viewform?usp=publish-editor"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="text-ubaya-red font-semibold hover:underline
+                  flex items-center gap-1 transition">
+
+            <i class="fa-solid fa-clipboard-list"></i>
+            <span>Isi Kuesioner Pengujian KMS</span>
+
+        </a>
+
+        <!-- SARAN PERTANYAAN -->
+        <button
+            onclick="openModal('suggest-modal')"
+            class="text-ubaya-red font-semibold hover:underline
+                   flex items-center gap-1 transition">
+
+            <i class="fa-regular fa-paper-plane"></i>
+            <span>Ajukan Saran Pertanyaan Baru</span>
+
+        </button>
+
+    </div>
+
+</div>
 
 
-            <!-- SARAN PERTANYAAN -->
-            <div class="mt-2.5 px-2 flex items-center justify-between
-                        text-xs text-gray-500">
-
-                <span>Belum menemukan pertanyaan yang dicari?</span>
-
-                <button
-                    onclick="openModal('suggest-modal')"
-                    class="text-ubaya-red font-semibold hover:underline
-                           flex items-center gap-1 transition">
-
-                    <i class="fa-regular fa-paper-plane"></i>
-                    <span>Ajukan Saran Pertanyaan Baru</span>
-                </button>
-
-            </div>
-
-        </div>
 
 
-        <!-- FILTER KATEGORI -->
-        <div id="category-bar" class="flex items-center justify-center gap-2 overflow-x-auto
-                    py-4 mb-6 no-scrollbar">
+        
+<!-- FILTER KATEGORI -->
+<div id="category-bar"
+    class="flex flex-wrap items-center justify-center gap-2
+           py-4 mb-6">
 
-            <button
-                type="button"
-                data-category="All"
-                onclick="filterCategory('All')"
-                class="cat-btn active bg-ubaya-red text-white px-4 py-2
-                       rounded-xl text-xs font-semibold whitespace-nowrap
-                       transition shadow-sm">
+    <button
+        type="button"
+        data-category="All"
+        onclick="filterCategory('All')"
+        class="cat-btn active bg-ubaya-red text-white px-4 py-2
+               rounded-xl text-xs font-semibold
+               transition shadow-sm">
 
-                Semua Pertanyaan
-            </button>
+        Semua Pertanyaan
+    </button>
 
-            <button
-                type="button"
-                data-category="Trending"
-                onclick="filterCategory('Trending')"
-                class="cat-btn bg-white text-gray-600 border border-gray-200
-                    hover:border-ubaya-red px-4 py-2 rounded-xl text-xs
-                    font-semibold whitespace-nowrap transition">
+    <button
+        type="button"
+        data-category="Trending"
+        onclick="filterCategory('Trending')"
+        class="cat-btn bg-white text-gray-600 border border-gray-200
+               hover:border-ubaya-red px-4 py-2 rounded-xl text-xs
+               font-semibold transition">
 
-                <i class="fa-solid fa-fire text-orange-500 mr-1"></i>
-                Trending
-            </button>
+        <i class="fa-solid fa-fire text-orange-500 mr-1"></i>
+        Trending
+    </button>
 
-            @foreach($kategoris as $kategori)
+    @foreach($kategoris as $kategori)
 
-                <button
-                    type="button"
-                    data-category="{{ $kategori->nama }}"
-                    onclick="filterCategory(@js($kategori->nama))"
-                    class="cat-btn bg-white text-gray-600 border border-gray-200
-                           hover:border-ubaya-red px-4 py-2 rounded-xl text-xs
-                           font-semibold whitespace-nowrap transition">
+        <button
+            type="button"
+            data-category="{{ $kategori->nama }}"
+            onclick="filterCategory(@js($kategori->nama))"
+            class="cat-btn bg-white text-gray-600 border border-gray-200
+                   hover:border-ubaya-red px-4 py-2 rounded-xl text-xs
+                   font-semibold transition">
 
-                    {{ $kategori->nama }}
+            {{ $kategori->nama }}
 
-                </button>
+        </button>
 
-            @endforeach
+    @endforeach
 
-        </div>
+</div>
 
 
         <!-- DAFTAR FAQ -->
