@@ -40,6 +40,30 @@ class ValidatorController extends Controller
             return back()->with('error', 'Pertanyaan ini sudah diperiksa.');
         }
 
+        // ========================================
+        // AUTO-REJECT: Kemiripan > 80% langsung ditolak tanpa opsi override
+        // ========================================
+        $autoCheckSimilar = $this->findSimilarQuestions(
+            $pertanyaan->pertanyaan,
+            $pertanyaan->id
+        );
+
+        $hasVerySimilar = $autoCheckSimilar->contains(function ($item) {
+            return $item['similarity'] > 80;
+        });
+
+        if ($hasVerySimilar) {
+            $pertanyaan->update([
+                'status'         => 'rejected',
+                'reviewed_by'    => auth()->id(),
+                'reviewed_at'    => now(),
+                'catatan_review' => 'Ditolak otomatis: kemiripan pertanyaan melebihi 80%.',
+            ]);
+
+            return back()->with('error', 'Pertanyaan ditolak secara otomatis karena kemiripan dengan pertanyaan yang sudah ada melebihi 80%.');
+        }
+        // ========================================
+
         // Periksa kemiripan sebelum menyetujui & mempublikasikan
         // Pemeriksaan dilewati jika Validator sudah memilih Tetap Setujui & Publikasikan
         if (!$request->boolean('force_approve')) {
