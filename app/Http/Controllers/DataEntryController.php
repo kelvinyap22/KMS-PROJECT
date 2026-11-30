@@ -60,6 +60,7 @@ class DataEntryController extends Controller
     // Tambah pertanyaan
     
 // Tambah pertanyaan dengan validasi kemiripan
+
 public function store(Request $request)
 {
     $validated = $request->validate([
@@ -69,26 +70,40 @@ public function store(Request $request)
         'saran_id' => 'nullable|exists:saran_pertanyaans,id',
     ]);
 
-    // Periksa kemiripan sebelum menyimpan
-    // Pemeriksaan dilewati jika Data Entry sudah memilih Tetap Simpan
-    if (!$request->boolean('force_save')) {
+    // Selalu lakukan pemeriksaan kemiripan,
+    // termasuk ketika Data Entry memilih Tetap Simpan.
+    $similarQuestions = $this->findSimilarQuestions(
+        $validated['pertanyaan']
+    );
 
-        $similarQuestions = $this->findSimilarQuestions(
-            $validated['pertanyaan']
-        );
+    // Periksa apakah ada pertanyaan yang kemiripannya lebih dari 80%.
+    $hasVerySimilar = $similarQuestions->contains(function ($item) {
+        return $item['similarity'] > 80;
+    });
 
-        if ($similarQuestions->isNotEmpty()) {
-
-            return redirect()->back()
-                ->withInput()
-                ->with('similar_questions', $similarQuestions->toArray())
-                ->with('warning', 'Ditemukan pertanyaan yang mirip. Periksa terlebih dahulu sebelum menyimpan.');
-        }
+    // Jika kemiripan lebih dari 80%, penyimpanan ditolak.
+    if ($hasVerySimilar) {
+        return redirect()->route('dataentry.index')
+            ->withInput()
+            ->with('similar_questions', $similarQuestions->toArray())
+            ->with('similarity_blocked', true)
+            ->with('warning', 'Pertanyaan memiliki kemiripan lebih dari 80%. Penyimpanan tidak diperbolehkan.');
     }
 
+    // Jika kemiripan 40% sampai 80%,
+    // tampilkan peringatan sebelum penyimpanan.
+    if (!$request->boolean('force_save') && $similarQuestions->isNotEmpty()) {
+        return redirect()->route('dataentry.index')
+            ->withInput()
+            ->with('similar_questions', $similarQuestions->toArray())
+            ->with('similarity_blocked', false)
+            ->with('warning', 'Ditemukan pertanyaan yang mirip. Periksa terlebih dahulu sebelum menyimpan.');
+    }
+
+    // Simpan FAQ jika tidak ada kemiripan >= 40%
+    // atau Data Entry memilih Tetap Simpan untuk kemiripan maksimal 80%.
     \Illuminate\Support\Facades\DB::transaction(function () use ($request, $validated) {
 
-        // Simpan FAQ ke tabel pertanyaans
         Pertanyaan::create([
             'kategori_id' => $validated['kategori_id'],
             'pertanyaan' => $validated['pertanyaan'],
@@ -97,9 +112,8 @@ public function store(Request $request)
             'created_by' => auth()->id(),
         ]);
 
-        // Jika FAQ berasal dari saran mahasiswa
+        // Jika FAQ berasal dari saran mahasiswa.
         if ($request->filled('saran_id')) {
-
             SaranPertanyaan::where('id', $request->saran_id)
                 ->update([
                     'status' => 'selesai',
@@ -111,6 +125,7 @@ public function store(Request $request)
     return redirect()->route('dataentry.index')
         ->with('success', 'Pertanyaan berhasil ditambahkan.');
 }
+
 
 
 // ========================================
@@ -188,7 +203,7 @@ private function findSimilarQuestions($newQuestion)
                 'id' => $existing->id,
                 'pertanyaan' => $existing->pertanyaan,
                 'status' => $existing->status,
-                'similarity' => round($similarity * 100),
+                'similarity' => round($similarity * 100, 2),
             ];
         }
     }
